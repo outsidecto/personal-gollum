@@ -1,0 +1,11 @@
+# Secrets for oauth2-proxy (AUTH=github). Copy to .wiki_settings and `chmod 600` it.
+# .wiki_settings is ignored by git; never commit it.
+
+# A random 32-byte secret for signing cookies, e.g.:
+#   openssl rand -base64 32 | tr -- '+/' '-_'
+export PERSONAL_WIKI_COOKIE_SECRET=
+
+# From a GitHub OAuth app (GitHub > Settings > Developer settings > OAuth Apps), with
+# callback URL https://<PRIVATE_HOSTNAME>/oauth2/callback
+export PERSONAL_WIKI_GITHUB_CLIENT_ID=
+export PERSONAL_WIKI_GITHUB_CLIENT_SECRET=

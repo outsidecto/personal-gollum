@@ -1,0 +1,45 @@
+#!/bin/bash
+#
+# Launcher for oauth2-proxy: GitHub login in front of the private wiki.
+# Run by launchd when AUTH=github in gollum.conf.
+
+source "$(dirname "$0")/lib/common.sh"
+
+if [ "$AUTH" != github ]; then
+  echo "AUTH is '$AUTH' in gollum.conf; oauth2-proxy is not used" >&2
+  exit 1
+fi
+
+if [ -z "$OAUTH2_PROXY_BIN" ]; then
+  for candidate in "$GOLLUM_DIR/oauth2-proxy" /opt/homebrew/bin/oauth2-proxy /usr/local/bin/oauth2-proxy; do
+    [ -x "$candidate" ] && OAUTH2_PROXY_BIN=$candidate && break
+  done
+fi
+if [ ! -x "$OAUTH2_PROXY_BIN" ]; then
+  echo "oauth2-proxy not found; see README (OAuth2) or set OAUTH2_PROXY_BIN in gollum.conf" >&2
+  exit 1
+fi
+
+# Secrets come from .wiki_settings and are passed through oauth2-proxy's
+# OAUTH2_PROXY_* environment variables, not flags, so they don't show in `ps`.
+settings="$GOLLUM_DIR/.wiki_settings"
+if [ ! -f "$settings" ]; then
+  echo "Missing $settings (see .wiki_settings.example)" >&2
+  exit 1
+fi
+source "$settings"
+export OAUTH2_PROXY_CLIENT_ID="$PERSONAL_WIKI_GITHUB_CLIENT_ID"
+export OAUTH2_PROXY_CLIENT_SECRET="$PERSONAL_WIKI_GITHUB_CLIENT_SECRET"
+export OAUTH2_PROXY_COOKIE_SECRET="$PERSONAL_WIKI_COOKIE_SECRET"
+
+args=(
+  --provider=github
+  --http-address="$BIND_HOST:$AUTH_PORT"
+  --upstream="http://$BIND_HOST:$PRIVATE_PORT/"
+  --cookie-secure=true
+)
+for domain in $AUTH_EMAIL_DOMAINS; do
+  args+=(--email-domain="$domain")
+done
+
+exec "$OAUTH2_PROXY_BIN" "${args[@]}"

@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# Tail a service's logs: ./gollum-tail <name> [stdout|stderr|all] [lines]
+# Stream defaults to stderr; lines defaults to 50; 0 follows (tail -f).
+
+source "$(dirname "$0")/lib/common.sh"
+
+usage() {
+  echo "usage: $0 <name> [stdout|stderr|all] [lines]"
+  echo ""
+  echo "Names: $(service_names)"
+  echo "Logs are in $LOG_DIR"
+  exit 1
+}
+
+[ -n "$1" ] || usage
+find_service "$1" || usage
+
+lines="${3:-50}"
+if [ "$lines" = "0" ]; then
+  tail_args=(-f)
+else
+  tail_args=(-n "$lines")
+fi
+
+case "${2:-stderr}" in
+  stderr) tail "${tail_args[@]}" "$(stderr_log "$1")" ;;
+  stdout) tail "${tail_args[@]}" "$(stdout_log "$1")" ;;
+  all)    tail "${tail_args[@]}" "$(stderr_log "$1")" "$(stdout_log "$1")" ;;
+  *)      usage ;;
+esac

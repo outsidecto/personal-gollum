@@ -1,0 +1,50 @@
+# Copy to gollum.conf and edit. gollum.conf is ignored by git.
+#
+# This file is sourced by bash. $HOME is the home directory of the user the
+# services run as, even when a script runs under sudo. After changing it, run
+# `sudo ./install` (and `sudo ./install nginx` if the nginx settings changed).
+
+# Prefix for launchd labels: services become <prefix>.<name>, e.g. local.gollum.public.
+LABEL_PREFIX=local.gollum
+
+# The gollum wiki: a git repository.
+WIKI_PATH="$HOME/wiki"
+
+# Address the services listen on. Keep 127.0.0.1 so they are only reachable
+# through nginx (and, for the private wiki, through the auth proxy).
+BIND_HOST=127.0.0.1
+
+# Where the services' stdout/stderr and the nginx logs go.
+LOG_DIR="$HOME/Library/Logs/gollum"
+
+# Private wiki: editable. Leave PRIVATE_PORT empty to disable it.
+PRIVATE_NAME=private
+PRIVATE_PORT=9999
+PRIVATE_ROOT=/              # / for the whole repo, or a subdirectory
+PRIVATE_FLAGS=""            # any of: ro (read-only)  h1 (use first h1 as page title)
+PRIVATE_HOSTNAME=""         # for nginx, e.g. wiki-private.example.com; empty = no nginx site
+
+# Public wiki: usually a read-only view of a subdirectory. Leave PUBLIC_PORT empty to disable it.
+PUBLIC_NAME=public
+PUBLIC_PORT=9998
+PUBLIC_ROOT=public
+PUBLIC_FLAGS="ro h1"
+PUBLIC_HOSTNAME=""          # for nginx, e.g. wiki.example.com; empty = no nginx site
+
+# Authentication in front of the private wiki.
+#   github: oauth2-proxy with GitHub login (needs .wiki_settings; see .wiki_settings.example)
+#   none:   no auth proxy. Anyone who can reach the private site can edit it, so only
+#           use this with a private network (LAN-only, Tailscale, nginx auth_basic, ...).
+AUTH=none
+AUTH_NAME=oauth2-proxy
+AUTH_PORT=4180
+AUTH_EMAIL_DOMAINS=""       # space-separated, e.g. "example.com example.org"
+
+# nginx (only used by `sudo ./install nginx`).
+NGINX_SERVERS_DIR=/opt/homebrew/etc/nginx/servers
+NGINX_PID=/opt/homebrew/var/run/nginx.pid
+CERT_DIR=/etc/letsencrypt/live   # expects $CERT_DIR/<hostname>/{fullchain,privkey}.pem
+
+# Optional overrides. By default mise and oauth2-proxy are looked up in the usual places.
+# MISE=/opt/homebrew/bin/mise
+# OAUTH2_PROXY_BIN=/opt/homebrew/bin/oauth2-proxy

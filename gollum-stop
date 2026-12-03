@@ -1,0 +1,24 @@
+#!/bin/bash
+#
+# Stop all services, or one: sudo ./gollum-stop [name]
+
+source "$(dirname "$0")/lib/common.sh"
+require_root "$@"
+
+stop_service() {
+  local name=$1 port=$2 pid
+
+  # Bootout first: it stops the process and unloads the job, so KeepAlive
+  # can't respawn it while we clean up.
+  launchctl bootout "system/$(label_for "$name")" 2>/dev/null
+
+  # Kill anything still listening on the port (e.g. a copy started by hand).
+  for pid in $(lsof -iTCP:"$port" -sTCP:LISTEN -P -n -t 2>/dev/null); do
+    echo "  kill -9 $pid (port $port)"
+    kill -9 "$pid" 2>/dev/null
+  done
+  echo "  $name: stopped"
+}
+
+echo "Stopping ${1:-all services}..."
+for_services stop_service "$1"

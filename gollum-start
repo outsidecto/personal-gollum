@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# Start all services, or one: sudo ./gollum-start [name]
+# The plists must already be installed (sudo ./install).
+
+source "$(dirname "$0")/lib/common.sh"
+require_root "$@"
+
+start_service() {
+  local name=$1 port=$2 label plist pid
+  label=$(label_for "$name")
+  plist=$(plist_for "$name")
+
+  if [ ! -f "$plist" ]; then
+    echo "  $name: not installed ($plist); run sudo ./install"
+    return 1
+  fi
+
+  pid=$(lsof -iTCP:"$port" -sTCP:LISTEN -P -n -t 2>/dev/null)
+  if [ -n "$pid" ]; then
+    echo "  $name: already listening on port $port (PID $pid)"
+    return 0
+  fi
+
+  # bootstrap is the modern call; load -w is the fallback for a label stuck in launchd.
+  if ! launchctl bootstrap system "$plist" 2>/dev/null; then
+    launchctl load -w "$plist" 2>/dev/null
+  fi
+  echo "  $name: started"
+}
+
+echo "Starting ${1:-all services}..."
+for_services start_service "$1"

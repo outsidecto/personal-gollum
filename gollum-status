@@ -1,0 +1,55 @@
+#!/bin/bash
+#
+# Show the services' status: ./gollum-status (sudo adds launchd PID and last exit status)
+
+source "$(dirname "$0")/lib/common.sh"
+
+is_root=0
+[ "$(id -u)" -eq 0 ] && is_root=1
+
+rows=()
+status_row() {
+  local name=$1 port=$2 kind=$3 label description ld_status out pid exit_status listener
+
+  label=$(label_for "$name")
+  case "$kind" in
+    private) description="Gollum (private)" ;;
+    public)  description="Gollum (public)" ;;
+    auth)    description="oauth2-proxy" ;;
+  esac
+
+  if [ ! -f "$(plist_for "$name")" ]; then
+    ld_status="not installed"
+  elif [ $is_root -eq 1 ]; then
+    if ! out=$(launchctl list "$label" 2>&1); then
+      ld_status="not loaded"
+    else
+      pid=$(echo "$out" | awk -F' = ' '/"PID"/ {gsub(/;/, "", $2); print $2}')
+      exit_status=$(echo "$out" | awk -F' = ' '/"LastExitStatus"/ {gsub(/;/, "", $2); print $2}')
+      if [ -n "$pid" ]; then
+        ld_status="running (PID $pid)"
+      else
+        ld_status="stopped (exit ${exit_status:-?})"
+      fi
+    fi
+  else
+    ld_status="installed"
+  fi
+
+  listener=$(lsof -iTCP:"$port" -sTCP:LISTEN -P -n 2>/dev/null | awk 'NR > 1 {print $1 " (PID " $2 ") " $9; exit}')
+
+  rows+=("$name|$description|$port|$ld_status|${listener:---}|$label")
+}
+
+for_services status_row
+
+{
+  echo "Name|Service|Port|LaunchDaemon|Listening|Label"
+  echo "----|-------|----|------------|---------|-----"
+  printf '%s\n' "${rows[@]}"
+} | column -t -s '|'
+
+if [ $is_root -eq 0 ]; then
+  echo ""
+  echo "(Run with sudo for launchd PID and last exit status)"
+fi

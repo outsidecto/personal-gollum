@@ -1,0 +1,45 @@
+#!/bin/bash
+#
+# Remove what install put in place.
+#
+#   sudo ./uninstall          # stop the services and remove their LaunchDaemon plists
+#   sudo ./uninstall nginx    # remove the nginx sites and log rotation, reload nginx
+#   sudo ./uninstall all      # both
+#
+# Logs, gollum.conf, .wiki_settings and the wiki itself are left alone.
+
+source "$(dirname "$0")/lib/common.sh"
+require_root "$@"
+
+uninstall_daemons() {
+  local name plist
+  for name in "$PRIVATE_NAME" "$PUBLIC_NAME" "$AUTH_NAME"; do
+    plist=$(plist_for "$name")
+    launchctl bootout "system/$(label_for "$name")" 2>/dev/null
+    if [ -f "$plist" ]; then
+      rm -f "$plist"
+      echo "  removed $plist"
+    fi
+  done
+}
+
+uninstall_nginx() {
+  local hostname
+  for hostname in $PRIVATE_HOSTNAME $PUBLIC_HOSTNAME; do
+    if [ -f "$NGINX_SERVERS_DIR/$hostname" ]; then
+      rm -f "$NGINX_SERVERS_DIR/$hostname"
+      echo "  removed $NGINX_SERVERS_DIR/$hostname"
+    fi
+  done
+  rm -f "/etc/newsyslog.d/$LABEL_PREFIX.gollum.conf"
+  if [ -f "$NGINX_PID" ] && kill -0 "$(cat "$NGINX_PID")" 2>/dev/null; then
+    nginx -t && nginx -s reload && echo "  nginx reloaded"
+  fi
+}
+
+case "${1:-daemons}" in
+  daemons) uninstall_daemons ;;
+  nginx)   uninstall_nginx ;;
+  all)     uninstall_daemons; uninstall_nginx ;;
+  *)       echo "usage: sudo $0 [daemons|nginx|all]" >&2; exit 1 ;;
+esac

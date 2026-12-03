@@ -1,0 +1,70 @@
+#!/bin/bash
+#
+# Launcher for a gollum instance.
+#
+#   start_gollum private|public                     # an instance from gollum.conf (what launchd runs)
+#   start_gollum wiki_path port root [ro] [h1]      # ad hoc, e.g. for testing
+#
+# root is / for the whole repo or a subdirectory; ro = read-only; h1 = use the
+# page's first h1 as its title.
+
+source "$(dirname "$0")/lib/common.sh"
+
+usage() {
+  echo "usage: $0 private|public"
+  echo "       $0 wiki_path port root [ro] [h1]"
+  exit 1
+}
+
+case "$1" in
+  private) [ -n "$PRIVATE_PORT" ] || { echo "private wiki is disabled in gollum.conf"; exit 1; }
+           set -- "$WIKI_PATH" "$PRIVATE_PORT" "$PRIVATE_ROOT" $PRIVATE_FLAGS ;;
+  public)  [ -n "$PUBLIC_PORT" ] || { echo "public wiki is disabled in gollum.conf"; exit 1; }
+           set -- "$WIKI_PATH" "$PUBLIC_PORT" "$PUBLIC_ROOT" $PUBLIC_FLAGS ;;
+esac
+
+[ $# -ge 3 ] || usage
+wiki_path=$1 port=$2 root=$3
+shift 3
+
+args=()
+[ "$root" != "/" ] && args+=(--page-file-dir "$root")
+for opt in "$@"; do
+  case "$opt" in
+    ro) args+=(--no-edit) ;;
+    h1) args+=(--h1-title) ;;
+    *)  usage ;;
+  esac
+done
+
+export LANG=en_US.UTF-8
+
+# LaunchDaemons start with a bare PATH (/usr/bin:/bin:/usr/sbin:/sbin) and no
+# shell setup, so mise has to be found by absolute path.
+if [ -z "$MISE" ]; then
+  for candidate in /opt/homebrew/bin/mise /usr/local/bin/mise "$RUN_HOME/.local/bin/mise"; do
+    [ -x "$candidate" ] && MISE=$candidate && break
+  done
+fi
+if [ ! -x "$MISE" ]; then
+  echo "mise not found; install it or set MISE in gollum.conf" >&2
+  exit 1
+fi
+export PATH="$(dirname "$MISE"):$PATH"
+
+# mise reads mise.toml from the working directory.
+cd "$GOLLUM_DIR" || exit 1
+
+echo "mise version: $("$MISE" --version)"
+echo "Ruby version: $("$MISE" exec -- ruby --version)"
+
+# `mise exec` puts the pinned ruby on PATH, then replaces itself with gollum,
+# so launchd's KeepAlive tracks the gollum process itself.
+cmd=("$MISE" exec -- bundle exec gollum
+  --config "$GOLLUM_DIR/config.rb"
+  --host "$BIND_HOST" --port "$port"
+  --css --js --lenient-tag-lookup
+  "${args[@]}"
+  "$wiki_path")
+echo "Starting Gollum with: ${cmd[*]}"
+exec "${cmd[@]}"

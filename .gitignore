@@ -1,0 +1,15 @@
+# Local configuration and secrets
+/gollum.conf
+/.wiki_settings
+
+# Downloaded binary (see README: oauth2-proxy)
+/oauth2-proxy
+
+# Logs from before logs moved to LOG_DIR (~/Library/Logs/gollum by default)
+/gollum-logs/
+
+# Bundler / editor / tool state
+/.bundle/
+/vendor/
+/.claude/settings.local.json
+.DS_Store
