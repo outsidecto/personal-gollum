@@ -27,7 +27,7 @@ anywhere: `install` writes the plists and nginx sites with this checkout's real 
 - macOS on Apple Silicon or Intel, with [Homebrew](https://brew.sh)
 - [mise](https://mise.jdx.dev/) (`brew install mise`) for the pinned Ruby in `mise.toml`
 - nginx (`brew install nginx`) and TLS certificates, e.g. from `brew install certbot`
-- For `AUTH=github`: oauth2-proxy (`brew install oauth2-proxy`, or a release binary
+- For `AUTH=github`: oauth2-proxy (`brew install oauth2_proxy`, or a release binary
   dropped into the checkout as `./oauth2-proxy`) and a GitHub OAuth app
 
 ## Setup
